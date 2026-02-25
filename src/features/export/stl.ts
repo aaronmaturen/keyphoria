@@ -136,3 +136,20 @@ export function exportSTL(triangles: Float32Array, filename?: string): void {
   const blob = trianglesToSTLBlob(triangles)
   downloadSTL(blob, filename)
 }
+
+/**
+ * Concatenate two or more packed triangle buffers into a single flat
+ * Float32Array suitable for a unified STL export.
+ *
+ * Each input must have length divisible by 9 (3 vertices × 3 floats).
+ */
+export function concatTriangles(...arrays: Float32Array[]): Float32Array {
+  const total  = arrays.reduce((sum, a) => sum + a.length, 0)
+  const result = new Float32Array(total)
+  let offset   = 0
+  for (const arr of arrays) {
+    result.set(arr, offset)
+    offset += arr.length
+  }
+  return result
+}

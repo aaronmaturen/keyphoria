@@ -86,8 +86,9 @@ function buildSphericalScene(surface: SphereSurface, project: Project): SdfScene
   const innerSphere = sdfSphere(R - thickness)
   const shell: SdfFn = (p) => opSubtract(outerSphere, innerSphere)(p)
 
+  const tolerance = project.exportSettings.socketTolerance ?? 0
   // Build one socket cutter per key instance
-  const sockets = buildSphereSockets(project.instances, project.modules, project.layoutSettings)
+  const sockets = buildSphereSockets(project.instances, project.modules, project.layoutSettings, tolerance)
 
   const sdf = opSubtractAll(shell, sockets)
   const pad = R * 0.12
@@ -108,14 +109,17 @@ function buildSphereSockets(
   instances: ReadonlyArray<KeyInstance>,
   modules:   ReadonlyArray<KeyModule>,
   settings:  import('@/types').LayoutSettings,
+  tolerance: number,
 ): SdfFn[] {
   return instances.map((instance) => {
-    const module = modules.find((m) => m.id === instance.moduleId)
-    const half   = socketHalfForModule(module)
-    const pos    = getEffectivePosition(instance, settings)
-    // Derive the outward-facing angle from the key's effective world position
-    const theta  = thetaFromPosition(pos.x, pos.z)
-    return tfPlaceOnSphere(pos, theta, sdfBox(half))
+    const module  = modules.find((m) => m.id === instance.moduleId)
+    const half    = socketHalfForModule(module)
+    const pos     = getEffectivePosition(instance, settings)
+    const theta   = thetaFromPosition(pos.x, pos.z)
+    const box     = sdfBox(half)
+    const socket  = tfPlaceOnSphere(pos, theta, box)
+    // SDF offset: expanding the zero-crossing by `tolerance` mm loosens the fit
+    return tolerance > 0 ? (p: Vec3) => socket(p) - tolerance : socket
   })
 }
 
@@ -163,7 +167,8 @@ function buildPlanarScene(_surface: PlaneSurface, project: Project): SdfScene {
   const slab: SdfFn = (p) =>
     sdfBox({ x: slabHx, y: ht, z: slabHz })({ x: p.x - b.cx, y: p.y, z: p.z - b.cz })
 
-  const sockets = buildPlaneSockets(instances, modules, ht, layoutSettings)
+  const tolerance = project.exportSettings.socketTolerance ?? 0
+  const sockets = buildPlaneSockets(instances, modules, ht, layoutSettings, tolerance)
   const sdf     = opSubtractAll(slab, sockets)
 
   const bMin = { x: b.minX - DOMAIN_PAD, y: -(ht + DOMAIN_PAD), z: b.minZ - DOMAIN_PAD }
@@ -185,14 +190,15 @@ function buildPlaneSockets(
   modules:   ReadonlyArray<KeyModule>,
   slabHalfH: number,
   settings:  import('@/types').LayoutSettings,
+  tolerance: number,
 ): SdfFn[] {
   return instances.map((instance) => {
     const module      = modules.find((m) => m.id === instance.moduleId)
     const socketHalf  = socketHalfForModule(module)
     const half: Vec3  = { x: socketHalf.y, y: slabHalfH + 2, z: socketHalf.z }
     const pos         = getEffectivePosition(instance, settings)
-    // Plane socket: just translate — no rotation needed
-    return tfTranslate({ x: pos.x, y: 0, z: pos.z }, sdfBox(half))
+    const socket      = tfTranslate({ x: pos.x, y: 0, z: pos.z }, sdfBox(half))
+    return tolerance > 0 ? (p: Vec3) => socket(p) - tolerance : socket
   })
 }
 
@@ -229,7 +235,8 @@ function keyfieldSdf(project: Project, bounds: CaseBounds): SdfFn {
   const { cx, cz, hx, hz, plateHy } = bounds
   const slab: SdfFn = (p) =>
     sdfBox({ x: hx, y: plateHy, z: hz })({ x: p.x - cx, y: p.y, z: p.z - cz })
-  const sockets = buildPlaneSockets(instances, modules, plateHy, layoutSettings)
+  const tolerance = project.exportSettings.socketTolerance ?? 0
+  const sockets   = buildPlaneSockets(instances, modules, plateHy, layoutSettings, tolerance)
   return opSubtractAll(slab, sockets)
 }
 

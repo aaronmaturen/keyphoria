@@ -111,12 +111,23 @@ export interface LayoutSettings {
 
 export interface ExportSettings {
   readonly format: 'stl-binary' | 'stl-ascii'
-  /** STL resolution — controls subdivision density */
+  /** Marching-cubes resolution for the export worker. */
   readonly resolution: 'draft' | 'standard' | 'fine'
   /** Include switch sockets in export */
   readonly includeSockets: boolean
   /** Include keycap clearance volumes */
   readonly includeClearance: boolean
+  /**
+   * Extra clearance added to every switch-socket cutout via SDF offset.
+   * Positive = looser fit (switch drops in easily).
+   * 0.0 = nominal dimensions; 0.1 mm is a sensible default for FFF printing.
+   */
+  readonly socketTolerance: number
+  /**
+   * When true, all active parts (keyfield + enabled case parts) are merged
+   * into a single STL file on export instead of downloading separately.
+   */
+  readonly unifiedExport: boolean
 }
 
 // ── Case settings ─────────────────────────────────────────────────────────────

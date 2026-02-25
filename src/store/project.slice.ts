@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { StateCreator } from 'zustand'
-import type { KeyboardSurface, LayoutSettings, CaseSettings, Project } from '@/types'
+import type { KeyboardSurface, LayoutSettings, CaseSettings, ExportSettings, Project } from '@/types'
 import type { RootStore } from './root'
 import { generateDefaultLayout } from '@/features/geometry/defaultLayout'
 
@@ -62,6 +62,8 @@ const DEFAULT_PROJECT: Project = {
     resolution:       'standard',
     includeSockets:   true,
     includeClearance: false,
+    socketTolerance:  0.10,
+    unifiedExport:    false,
   },
 }
 
@@ -71,6 +73,8 @@ export interface ProjectSlice {
   setSurfaceWithLayout:  (surface: KeyboardSurface) => void
   setProjectName:        (name: string) => void
   setLayoutSettings:     (settings: Partial<LayoutSettings>) => void
+  /** Apply a partial update to exportSettings. */
+  setExportSettings:     (settings: Partial<ExportSettings>) => void
   /** Apply a partial update to caseSettings (creates it from defaults if absent). */
   setCaseSettings:       (settings: Partial<CaseSettings>) => void
   /** Remove caseSettings entirely, reverting to keyfield-only mode. */
@@ -126,6 +130,15 @@ export const createProjectSlice: StateCreator<
       project: {
         ...state.project,
         layoutSettings: { ...state.project.layoutSettings, ...settings },
+        updatedAt: new Date().toISOString(),
+      },
+    })),
+
+  setExportSettings: (settings) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        exportSettings: { ...state.project.exportSettings, ...settings },
         updatedAt: new Date().toISOString(),
       },
     })),
