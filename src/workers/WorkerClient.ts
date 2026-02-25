@@ -46,12 +46,12 @@ export class WorkerClient {
     }
   }
 
-  requestMesh(project: Project): Promise<Float32Array> {
+  requestMesh(project: Project, resolution?: number): Promise<Float32Array> {
     return new Promise<Float32Array>((resolve, reject) => {
       const id = crypto.randomUUID()
       this.pending.set(id, { resolve, reject })
 
-      const request: WorkerRequest = { id, project }
+      const request: WorkerRequest = { id, project, resolution }
       this.worker.postMessage(request)
     })
   }

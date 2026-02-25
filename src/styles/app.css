@@ -1,17 +1,21 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Keyphoria Design System
-   Tailwind v4 — CSS-first configuration via @theme and @layer
+   Keyphoria Design System — Gulf Edition
+   Tailwind v4 · CSS-first via @theme · Single source of truth
 
-   Gulf-inspired palette:
-     - Gulf Blue    : deep petroleum blues, cyan accents
-     - Gulf Orange  : warm amber/orange for accents and highlights
-     - Carbon       : neutral dark surfaces (carbon black to warm grey)
-     - Warm Light   : off-white surfaces for light mode panels
+   Palette story
+   ─────────────────────────────────────────────────────────────────────────
+   Gulf Blue    H ≈ 219–228°  Persian Gulf teal waters
+                Anchored to keyphoria.css hex values, converted to oklch
+   Gulf Orange  H ≈ 43–49°   Warm amber / construction orange accent
+                Anchored to keyphoria.css hex values, converted to oklch
+   Carbon       H ≈ 244–252°  Near-neutral darks with blue undertone
+                Calibrated from keyphoria.css carbon values
+   Warm Light   H ≈ 92–95°   Off-white surfaces for light mode
+                Calibrated from keyphoria.css warm values
 ───────────────────────────────────────────────────────────────────────────── */
 
-/* ── Fonts (must be before @import "tailwindcss") ──────────────────────────── */
+/* ── Font @imports must precede all other rules ─────────────────────────────── */
 @import url("https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap");
-/* Satoshi via Fontshare CDN */
 @import url("https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap");
 
 @import "tailwindcss";
@@ -19,92 +23,147 @@
 /* ── Theme tokens ──────────────────────────────────────────────────────────── */
 
 @theme {
-  /* Gulf Blue scale (oklch — perceptually uniform) */
-  --color-gulf-50:  oklch(0.97 0.02 230);
-  --color-gulf-100: oklch(0.93 0.05 230);
-  --color-gulf-200: oklch(0.85 0.09 230);
-  --color-gulf-300: oklch(0.74 0.13 230);
-  --color-gulf-400: oklch(0.62 0.16 232);
-  --color-gulf-500: oklch(0.52 0.18 235);
-  --color-gulf-600: oklch(0.43 0.17 237);
-  --color-gulf-700: oklch(0.34 0.14 238);
-  --color-gulf-800: oklch(0.24 0.10 238);
-  --color-gulf-900: oklch(0.16 0.07 238);
-  --color-gulf-950: oklch(0.10 0.04 240);
 
-  /* Gulf Orange scale */
-  --color-gulf-orange-50:  oklch(0.98 0.02 55);
-  --color-gulf-orange-100: oklch(0.95 0.05 50);
-  --color-gulf-orange-200: oklch(0.89 0.10 48);
-  --color-gulf-orange-300: oklch(0.81 0.16 46);
-  --color-gulf-orange-400: oklch(0.73 0.20 44);
-  --color-gulf-orange-500: oklch(0.66 0.22 42);
-  --color-gulf-orange-600: oklch(0.57 0.20 40);
-  --color-gulf-orange-700: oklch(0.47 0.17 38);
-  --color-gulf-orange-800: oklch(0.36 0.13 36);
-  --color-gulf-orange-900: oklch(0.25 0.09 34);
-  --color-gulf-orange-950: oklch(0.15 0.05 32);
+  /* ── Typography ─────────────────────────────────────────────────────────── */
 
-  /* Carbon neutrals */
-  --color-carbon-50:  oklch(0.97 0.00 0);
-  --color-carbon-100: oklch(0.93 0.00 0);
-  --color-carbon-200: oklch(0.85 0.00 0);
-  --color-carbon-300: oklch(0.72 0.00 0);
-  --color-carbon-400: oklch(0.58 0.00 0);
-  --color-carbon-500: oklch(0.46 0.00 0);
-  --color-carbon-600: oklch(0.36 0.01 255);
-  --color-carbon-700: oklch(0.26 0.01 255);
-  --color-carbon-800: oklch(0.18 0.01 255);
-  --color-carbon-850: oklch(0.14 0.01 255);
-  --color-carbon-900: oklch(0.10 0.01 260);
-  --color-carbon-950: oklch(0.07 0.01 265);
+  --font-heading:  "Rajdhani", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-body:     "Satoshi",  ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Tailwind utility class aliases: font-display → Rajdhani, font-sans → Satoshi */
+  --font-display:  var(--font-heading);
+  --font-sans:     var(--font-body);
 
-  /* Warm light surfaces */
-  --color-warm-50:  oklch(0.99 0.01 80);
-  --color-warm-100: oklch(0.97 0.02 75);
-  --color-warm-200: oklch(0.93 0.03 70);
 
-  /* ── Semantic tokens (dark mode default) ─────────────────────────────────── */
-  /* These are the tokens components should use — not raw palette values.      */
+  /* ── Gulf Blue — Persian Gulf teal waters (H ≈ 219–228°) ────────────────── */
+  /*
+     Anchor values (converted from keyphoria.css hex via precise sRGB → OklCH):
+       gulf-200  #cfe3ea  →  oklch(0.90 0.023 221)
+       gulf-400  #7fafbe  →  oklch(0.73 0.055 219)
+       gulf-500  #6c9ead  →  oklch(0.67 0.058 219)
+       gulf-600  #5a8c9b  →  oklch(0.61 0.058 219)
+       gulf-800  #31454e  →  oklch(0.38 0.030 228)
+       gulf-900  #24363d  →  oklch(0.32 0.026 224)
+     Remaining stops smoothly interpolated.
+  */
+  --color-gulf-50:  oklch(0.97 0.007 220);
+  --color-gulf-100: oklch(0.94 0.014 220);
+  --color-gulf-200: oklch(0.90 0.023 221);   /* ← #cfe3ea */
+  --color-gulf-300: oklch(0.81 0.040 220);
+  --color-gulf-400: oklch(0.73 0.055 219);   /* ← #7fafbe */
+  --color-gulf-500: oklch(0.67 0.058 219);   /* ← #6c9ead */
+  --color-gulf-600: oklch(0.61 0.058 219);   /* ← #5a8c9b */
+  --color-gulf-700: oklch(0.49 0.044 221);
+  --color-gulf-800: oklch(0.38 0.030 228);   /* ← #31454e */
+  --color-gulf-900: oklch(0.32 0.026 224);   /* ← #24363d */
+  --color-gulf-950: oklch(0.22 0.018 226);
 
-  --color-bg:        var(--color-carbon-950);
-  --color-surface:   var(--color-carbon-900);
-  --color-surface-2: var(--color-carbon-850);
-  --color-border:    var(--color-carbon-700);
-  --color-text:      var(--color-carbon-100);
-  --color-text-muted: var(--color-carbon-400);
-  --color-accent:    var(--color-gulf-400);
-  --color-accent-hi: var(--color-gulf-300);
-  --color-highlight: var(--color-gulf-orange-400);
 
-  /* ── Typography ───────────────────────────────────────────────────────────── */
+  /* ── Gulf Orange — warm amber accent (H ≈ 43–49°) ──────────────────────── */
+  /*
+     Anchor values (converted from keyphoria.css hex via precise sRGB → OklCH):
+       gulf-orange-200  #ffd2bb  →  oklch(0.90 0.060 49)
+       gulf-orange-500  #f26a21  →  oklch(0.68 0.185 44)  ← main accent
+       gulf-orange-600  #d95c1d  →  oklch(0.63 0.172 43)
+       gulf-orange-700  #b84e18  →  oklch(0.55 0.151 43)
+     Remaining stops smoothly interpolated.
+  */
+  --color-gulf-orange-50:  oklch(0.97 0.012 52);
+  --color-gulf-orange-100: oklch(0.94 0.028 51);
+  --color-gulf-orange-200: oklch(0.90 0.060 49);   /* ← #ffd2bb */
+  --color-gulf-orange-300: oklch(0.82 0.100 47);
+  --color-gulf-orange-400: oklch(0.76 0.140 46);
+  --color-gulf-orange-500: oklch(0.68 0.185 44);   /* ← #f26a21 — main accent */
+  --color-gulf-orange-600: oklch(0.63 0.172 43);   /* ← #d95c1d */
+  --color-gulf-orange-700: oklch(0.55 0.151 43);   /* ← #b84e18 */
+  --color-gulf-orange-800: oklch(0.43 0.118 42);
+  --color-gulf-orange-900: oklch(0.30 0.082 41);
+  --color-gulf-orange-950: oklch(0.19 0.052 40);
 
-  --font-heading: "Rajdhani", ui-sans-serif, system-ui, sans-serif;
-  --font-body:    "Satoshi", ui-sans-serif, system-ui, sans-serif;
 
-  /* ── Radius ───────────────────────────────────────────────────────────────── */
-  --radius-panel: 0.75rem;
-  --radius-button: 0.375rem;
+  /* ── Carbon — near-neutral darks with blue undertone (H ≈ 244–252°) ─────── */
+  /*
+     Anchor values (converted from keyphoria.css hex via precise sRGB → OklCH):
+       carbon-600  #394046  →  oklch(0.37 0.014 244)
+       carbon-700  #2a2e32  →  oklch(0.30 0.009 248)
+       carbon-800  #1b1d1f  →  oklch(0.23 0.005 248)
+     Remaining stops smoothly interpolated.
+  */
+  --color-carbon-50:  oklch(0.97 0.001 248);
+  --color-carbon-100: oklch(0.93 0.002 248);
+  --color-carbon-200: oklch(0.85 0.003 248);
+  --color-carbon-300: oklch(0.72 0.004 247);
+  --color-carbon-400: oklch(0.58 0.006 246);
+  --color-carbon-500: oklch(0.46 0.009 246);
+  --color-carbon-600: oklch(0.37 0.014 244);   /* ← #394046 */
+  --color-carbon-700: oklch(0.30 0.009 248);   /* ← #2a2e32 */
+  --color-carbon-800: oklch(0.23 0.005 248);   /* ← #1b1d1f */
+  --color-carbon-900: oklch(0.15 0.004 250);
+  --color-carbon-950: oklch(0.10 0.003 252);
 
-  /* ── Shadows ──────────────────────────────────────────────────────────────── */
-  --shadow-panel: 0 4px 24px 0 oklch(0 0 0 / 0.40);
-  --shadow-glow-accent: 0 0 20px 0 oklch(0.52 0.18 235 / 0.35);
+
+  /* ── Warm light — off-white surfaces for light mode (H ≈ 92–95°) ─────────── */
+  /*
+     Anchor values (converted from keyphoria.css hex via precise sRGB → OklCH):
+       warm-100  #f3f2ee  →  oklch(0.96 0.005 95)
+       warm-200  #e7e5df  →  oklch(0.92 0.008 92)
+  */
+  --color-warm-50:  oklch(0.99 0.002 95);
+  --color-warm-100: oklch(0.96 0.005 95);   /* ← #f3f2ee */
+  --color-warm-200: oklch(0.92 0.008 92);   /* ← #e7e5df */
+
+
+  /* ── Semantic tokens — dark mode default ──────────────────────────────────── */
+  /*
+     Gulf teal backgrounds + orange accent — the Gulf Edition palette identity.
+     Components should reference these tokens, not raw scale values.
+  */
+  --color-bg:          var(--color-gulf-950);          /* deep dark teal          */
+  --color-surface:     var(--color-gulf-900);          /* dark teal               */
+  --color-surface-2:   var(--color-gulf-800);          /* slightly lighter teal   */
+  --color-border:      oklch(1 0 0 / 0.12);            /* white 12% — teal-safe   */
+  --color-text:        oklch(0.97 0.003 90);           /* near warm-white         */
+  --color-text-muted:  oklch(1 0 0 / 0.55);            /* white 55% overlay       */
+  --color-accent:      var(--color-gulf-orange-500);   /* #f26a21 orange          */
+  --color-accent-hi:   var(--color-gulf-orange-400);   /* lighter orange hover    */
+  --color-highlight:   var(--color-gulf-400);          /* teal highlight          */
+
+
+  /* ── Radii ───────────────────────────────────────────────────────────────── */
+
+  --radius-xs:     0.375rem;   /* buttons, badges     */
+  --radius-sm:     0.5rem;
+  --radius-md:     0.75rem;    /* panels              */
+  --radius-lg:     1rem;
+  --radius-xl:     1.5rem;
+  /* Named aliases used in component classes */
+  --radius-panel:  var(--radius-md);
+  --radius-button: var(--radius-xs);
+
+
+  /* ── Shadows ─────────────────────────────────────────────────────────────── */
+
+  --shadow-ui:          0 2px 10px oklch(0 0 0 / 0.30);
+  --shadow-soft:        0 8px 24px oklch(0 0 0 / 0.32);
+  --shadow-panel:       0 4px 24px oklch(0 0 0 / 0.45);
+  --shadow-glow-accent: 0 0 20px oklch(0.68 0.185 44 / 0.45);  /* orange glow */
+
 }
+
 
 /* ── Light mode overrides ──────────────────────────────────────────────────── */
 
 @media (prefers-color-scheme: light) {
   :root {
-    --color-bg:         var(--color-warm-50);
-    --color-surface:    var(--color-warm-100);
-    --color-surface-2:  var(--color-warm-200);
-    --color-border:     var(--color-carbon-200);
-    --color-text:       var(--color-carbon-900);
-    --color-text-muted: var(--color-carbon-500);
+    --color-bg:          var(--color-warm-50);
+    --color-surface:     var(--color-warm-100);
+    --color-surface-2:   var(--color-warm-200);
+    --color-border:      oklch(0 0 0 / 0.10);
+    --color-text:        var(--color-carbon-800);
+    --color-text-muted:  var(--color-carbon-600);
   }
 }
 
-/* ── Base reset & global styles ───────────────────────────────────────────── */
+
+/* ── Base ────────────────────────────────────────────────────────────────────── */
 
 @layer base {
   *,
@@ -113,20 +172,29 @@
     box-sizing: border-box;
   }
 
-  html {
+  :root {
     color-scheme: dark;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
   }
 
   body {
-    margin: 0;
-    background-color: var(--color-bg);
-    color: var(--color-text);
     font-family: var(--font-body);
     font-size: 0.9375rem; /* 15px */
     line-height: 1.6;
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -137,15 +205,39 @@
     color: var(--color-text);
   }
 
-  /* Canvas fills its container */
   canvas {
     display: block;
   }
+
+  /* Focus ring — uses accent color via color-mix for softness */
+  :focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--color-accent) 80%, white);
+    outline-offset: 2px;
+  }
+
+  /* Selection — tinted accent background */
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  }
 }
 
-/* ── Component layer ───────────────────────────────────────────────────────── */
+
+/* ── Utilities ───────────────────────────────────────────────────────────────── */
+
+@layer utilities {
+  .bg-surface   { background-color: var(--color-surface);   }
+  .bg-surface-2 { background-color: var(--color-surface-2); }
+  .text-muted   { color: var(--color-text-muted);            }
+  .border-base  { border-color: var(--color-border);         }
+  .shadow-ui    { box-shadow: var(--shadow-ui);               }
+  .shadow-soft  { box-shadow: var(--shadow-soft);             }
+}
+
+
+/* ── Components ──────────────────────────────────────────────────────────────── */
 
 @layer components {
+
   .btn-primary {
     display: inline-flex;
     align-items: center;
@@ -171,6 +263,11 @@
     &:active {
       transform: translateY(1px);
     }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
   }
 
   .panel {
@@ -190,4 +287,12 @@
     color: var(--color-text-muted);
     margin-bottom: 0.75rem;
   }
+
+}
+
+
+/* ── Animations ──────────────────────────────────────────────────────────────── */
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }

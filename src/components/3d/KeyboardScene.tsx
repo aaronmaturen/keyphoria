@@ -17,11 +17,11 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { TrackballControls } from 'three/addons/controls/TrackballControls.js'
 import { useStore } from '@/store'
-import { PlaceholderEngine } from '@/features/geometry'
+import { SdfEngine } from '@/features/geometry'
 import type { GeometryEngine } from '@/features/geometry'
 
 // Singleton engine — lives outside React lifecycle
-const engine: GeometryEngine = new PlaceholderEngine()
+const engine: GeometryEngine = new SdfEngine()
 
 // Gulf lighting colours
 const AMBIENT_COLOR   = 0x1a3a5c  // cool blue ambient
@@ -58,10 +58,10 @@ export function KeyboardScene() {
     container.appendChild(renderer.domElement)
     rendererRef.current = renderer
 
-    // Scene
+    // Scene — background matches gulf-950 oklch(0.22 0.018 226) = #121c21
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x0d1520)
-    scene.fog = new THREE.FogExp2(0x0d1520, 0.0025)
+    scene.background = new THREE.Color(0x121c21)
+    scene.fog = new THREE.FogExp2(0x121c21, 0.0025)
     sceneRef.current = scene
 
     // Grid helper — gives spatial context
@@ -170,64 +170,90 @@ export function KeyboardScene() {
     const meshGroup = meshGroupRef.current
     if (!meshGroup) return
 
-    // Clear previous preview meshes
-    while (meshGroup.children.length > 0) {
-      const child = meshGroup.children[0]
-      if (child instanceof THREE.Mesh) {
-        child.geometry.dispose()
-        if (Array.isArray(child.material)) {
-          child.material.forEach((m) => m.dispose())
-        } else {
-          child.material.dispose()
+    // Track whether this effect is still current (avoid stale async updates)
+    let cancelled = false
+
+    function clearGroup() {
+      if (!meshGroup) return
+      while (meshGroup.children.length > 0) {
+        const child = meshGroup.children[0]!
+        if (child instanceof THREE.Mesh) {
+          child.geometry.dispose()
+          if (Array.isArray(child.material)) {
+            child.material.forEach((m) => m.dispose())
+          } else {
+            child.material.dispose()
+          }
         }
+        meshGroup.remove(child)
       }
-      meshGroup.remove(child!)
     }
 
-    // Generate new preview via the geometry engine
-    const geometries = engine.generatePreview(project)
+    function addSdfMesh(triangles: Float32Array, isHighRes: boolean) {
+      if (!meshGroup || triangles.length === 0) return
 
-    geometries.forEach((geometry, index) => {
-      const isSurface = index === 0
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute('position', new THREE.BufferAttribute(triangles, 3))
+      geometry.computeVertexNormals()
 
-      if (isSurface) {
-        // Surface: solid mesh + wireframe overlay for definition
-        const solidMat = new THREE.MeshPhongMaterial({
-          color: 0x0e2a45,
-          emissive: 0x0a1f33,
-          specular: 0x2a7acc,
-          shininess: 30,
-          transparent: true,
-          opacity: 0.82,
-          side: THREE.DoubleSide,
-        })
-        const solidMesh = new THREE.Mesh(geometry, solidMat)
-        solidMesh.receiveShadow = true
-        meshGroup.add(solidMesh)
+      const solidMat = new THREE.MeshPhongMaterial({
+        color:       0x0e3550,
+        emissive:    0x081e30,
+        specular:    isHighRes ? 0x3a8ad4 : 0x1e5f9e,
+        shininess:   isHighRes ? 55 : 30,
+        transparent: true,
+        opacity:     0.88,
+        side:        THREE.DoubleSide,
+      })
+      const solidMesh = new THREE.Mesh(geometry, solidMat)
+      solidMesh.castShadow    = true
+      solidMesh.receiveShadow = true
+      meshGroup.add(solidMesh)
 
-        // Edge wireframe so the surface reads clearly
-        const wireMat = new THREE.MeshBasicMaterial({
-          color: 0x1e5f9e,
-          wireframe: true,
-          transparent: true,
-          opacity: 0.35,
-        })
-        const wireMesh = new THREE.Mesh(geometry.clone(), wireMat)
-        meshGroup.add(wireMesh)
-      } else {
-        // Key socket previews — bright, clearly visible
-        const mat = new THREE.MeshPhongMaterial({
-          color: 0x2a7acc,
-          emissive: 0x0d2e52,
-          specular: 0xff8833,
-          shininess: 90,
-        })
-        const mesh = new THREE.Mesh(geometry, mat)
-        mesh.castShadow = true
-        mesh.receiveShadow = true
-        meshGroup.add(mesh)
-      }
+      // Wireframe overlay — lighter on high-res pass
+      const wireMat = new THREE.MeshBasicMaterial({
+        color:       0x2a7acc,
+        wireframe:   true,
+        transparent: true,
+        opacity:     isHighRes ? 0.18 : 0.28,
+      })
+      meshGroup.add(new THREE.Mesh(geometry.clone(), wireMat))
+    }
+
+    // ── Pass 1: synchronous low-resolution preview (instant) ────────────────
+    clearGroup()
+    const previewGeos = engine.generatePreview(project)
+    previewGeos.forEach((geo) => {
+      // SdfEngine returns a BufferGeometry with a position attribute already
+      const mat = new THREE.MeshPhongMaterial({
+        color: 0x0e3550, emissive: 0x081e30, specular: 0x1e5f9e,
+        shininess: 30, transparent: true, opacity: 0.88, side: THREE.DoubleSide,
+      })
+      const mesh = new THREE.Mesh(geo, mat)
+      mesh.castShadow = mesh.receiveShadow = true
+      meshGroup.add(mesh)
+
+      const wireMat = new THREE.MeshBasicMaterial({
+        color: 0x2a7acc, wireframe: true, transparent: true, opacity: 0.28,
+      })
+      meshGroup.add(new THREE.Mesh(geo.clone(), wireMat))
     })
+
+    // ── Pass 2: async high-resolution replacement from Worker ────────────────
+    engine.generatePrintMesh(project)
+      .then((triangles) => {
+        if (cancelled) return
+        clearGroup()
+        addSdfMesh(triangles, true)
+      })
+      .catch(() => {
+        // Worker failed — keep the low-res preview, don't crash
+      })
+
+    return () => {
+      cancelled = true
+      clearGroup()
+    }
   }, [project])
 
   return (
