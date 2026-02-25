@@ -12,7 +12,7 @@ import * as THREE from 'three'
 import type { Project } from '@/types'
 import type { GeometryEngine } from './GeometryEngine'
 import { buildSdfScene } from '@/core/sdf/scene'
-import { marchingCubes, RESOLUTION } from '@/core/mesh'
+import { marchingCubes } from '@/core/mesh'
 import { WorkerClient } from '@/workers/WorkerClient'
 
 let workerClient: WorkerClient | null = null
@@ -31,7 +31,7 @@ export class SdfEngine implements GeometryEngine {
       scene.sdf,
       scene.boundsMin,
       scene.boundsMax,
-      RESOLUTION.preview,
+      scene.previewResolution,
     )
 
     if (triangles.length === 0) return []

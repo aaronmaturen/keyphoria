@@ -8,11 +8,13 @@ import type { RootStore } from './root'
 
 export interface LayoutSlice {
   selectedInstanceId: string | null
-  selectInstance: (id: string | null) => void
-  addInstance: (instance: KeyInstance) => void
-  removeInstance: (id: string) => void
-  updateInstance: (id: string, patch: Partial<Omit<KeyInstance, 'id'>>) => void
-  clearInstances: () => void
+  selectInstance:     (id: string | null) => void
+  addInstance:        (instance: KeyInstance) => void
+  removeInstance:     (id: string) => void
+  updateInstance:     (id: string, patch: Partial<Omit<KeyInstance, 'id'>>) => void
+  clearInstances:     () => void
+  /** Replace all instances atomically — used by KLE importer */
+  importKleLayout:    (instances: ReadonlyArray<KeyInstance>) => void
 }
 
 export const createLayoutSlice: StateCreator<
@@ -63,5 +65,15 @@ export const createLayoutSlice: StateCreator<
         instances: [],
         updatedAt: new Date().toISOString(),
       },
+    })),
+
+  importKleLayout: (instances) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        instances,
+        updatedAt: new Date().toISOString(),
+      },
+      selectedInstanceId: null,
     })),
 })

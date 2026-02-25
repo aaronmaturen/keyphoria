@@ -20,7 +20,8 @@ import { TrackballControls } from 'three/addons/controls/TrackballControls.js'
 import { useStore } from '@/store'
 import { SdfEngine } from '@/features/geometry'
 import type { GeometryEngine } from '@/features/geometry'
-import { thetaFromPosition } from '@/features/geometry/defaultLayout'
+import { thetaFromPosition }   from '@/features/geometry/defaultLayout'
+import { getEffectivePosition } from '@/features/geometry/layoutTransform'
 
 // Singleton engine — lives outside React lifecycle
 const engine: GeometryEngine = new SdfEngine()
@@ -48,6 +49,7 @@ export function KeyboardScene() {
   const project            = useStore((s) => s.project)
   const instances          = useStore((s) => s.project.instances)
   const surface            = useStore((s) => s.project.surface)
+  const layoutSettings     = useStore((s) => s.project.layoutSettings)
   const selectedInstanceId = useStore((s) => s.selectedInstanceId)
   const selectInstance     = useStore((s) => s.selectInstance)
 
@@ -243,15 +245,17 @@ export function KeyboardScene() {
       geo.setAttribute('position', new THREE.BufferAttribute(triangles, 3))
       geo.computeVertexNormals()
 
+      // High-res: gulf-600 (#5a8c9b) base — clearly visible on gulf-950 bg
+      // Low-res:  muted preview tone while worker computes
       const solid = new THREE.Mesh(
         geo,
         new THREE.MeshPhongMaterial({
-          color:       0x0e3550,
-          emissive:    0x081e30,
-          specular:    isHighRes ? 0x3a8ad4 : 0x1e5f9e,
-          shininess:   isHighRes ? 55 : 30,
+          color:       isHighRes ? 0x4a8fa6 : 0x2d6678,   // gulf-600-ish / gulf-700-ish
+          emissive:    isHighRes ? 0x192f3c : 0x0e2230,   // dark teal — visible in shadow
+          specular:    isHighRes ? 0x88d4e8 : 0x4a9ab8,   // bright cyan highlight
+          shininess:   isHighRes ? 70       : 28,
           transparent: true,
-          opacity:     0.88,
+          opacity:     isHighRes ? 0.93     : 0.85,
           side:        THREE.DoubleSide,
         }),
       )
@@ -262,24 +266,29 @@ export function KeyboardScene() {
         new THREE.Mesh(
           geo.clone(),
           new THREE.MeshBasicMaterial({
-            color:       0x2a7acc,
+            color:       isHighRes ? 0x5ab4ca : 0x3a7a94,
             wireframe:   true,
             transparent: true,
-            opacity:     isHighRes ? 0.18 : 0.28,
+            opacity:     isHighRes ? 0.14 : 0.32,
           }),
         ),
       )
     }
 
-    // Pass 1 — synchronous preview
+    // Pass 1 — synchronous preview (gulf-700-range, clearly above bg luminosity)
     clearGroup(meshGroup)
     const geos = engine.generatePreview(project)
     geos.forEach((geo) => {
       const solid = new THREE.Mesh(
         geo,
         new THREE.MeshPhongMaterial({
-          color: 0x0e3550, emissive: 0x081e30, specular: 0x1e5f9e,
-          shininess: 30, transparent: true, opacity: 0.88, side: THREE.DoubleSide,
+          color:       0x2d6678,   // gulf-700-ish — visible but muted (preview state)
+          emissive:    0x0e2230,   // dark teal self-illumination
+          specular:    0x4a9ab8,   // teal specular
+          shininess:   28,
+          transparent: true,
+          opacity:     0.85,
+          side:        THREE.DoubleSide,
         }),
       )
       solid.castShadow = solid.receiveShadow = true
@@ -288,7 +297,7 @@ export function KeyboardScene() {
         new THREE.Mesh(
           geo.clone(),
           new THREE.MeshBasicMaterial({
-            color: 0x2a7acc, wireframe: true, transparent: true, opacity: 0.28,
+            color: 0x3a7a94, wireframe: true, transparent: true, opacity: 0.32,
           }),
         ),
       )
@@ -348,7 +357,8 @@ export function KeyboardScene() {
     const isSphere = surface.kind === 'sphere'
 
     instances.forEach((instance) => {
-      const pos   = instance.transform.position
+      // Use the layout-settings–aware position for all visual placement
+      const pos   = getEffectivePosition(instance, layoutSettings)
       const theta = isSphere ? thetaFromPosition(pos.x, pos.z) : 0
 
       // ── Hit proxy — invisible box for raycasting ────────────────────────
@@ -360,8 +370,6 @@ export function KeyboardScene() {
       hitGroup.add(hitMesh)
 
       // ── Highlight overlay — EdgesGeometry gives clean rectangle edges ───
-      // EdgesGeometry only includes real geometric edges (no triangle diagonals),
-      // which is what wireframe:true would show if not for the triangulation split.
       const hlBox    = new THREE.BoxGeometry(3, 16, 16)
       const hlEdges  = new THREE.EdgesGeometry(hlBox)
       hlBox.dispose()   // original box not needed — only the edge indices matter
@@ -372,7 +380,7 @@ export function KeyboardScene() {
       hlLine.visible  = instance.id === selectedInstanceIdRef.current
       hlGroup.add(hlLine)
     })
-  }, [instances, surface])   // NOTE: intentionally excludes selectedInstanceId
+  }, [instances, surface, layoutSettings])   // NOTE: intentionally excludes selectedInstanceId
 
   // ── Highlight visibility sync ─────────────────────────────────────────────
   // Updates mesh.visible on highlight meshes without rebuilding geometry.

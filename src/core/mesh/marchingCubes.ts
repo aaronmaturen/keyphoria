@@ -15,31 +15,56 @@ import type { Vec3 } from '@/types'
 import type { SdfFn } from '@/core/sdf/types'
 import { edgeTable, triTable } from './tables'
 
-// ── Resolution presets ────────────────────────────────────────────────────────
+// ── Resolution types ──────────────────────────────────────────────────────────
 
+/**
+ * Per-axis voxel resolution for marching cubes.
+ *
+ * Using separate nx/ny/nz lets us match cell size to the actual geometry
+ * extents on each axis rather than over-sampling short axes (e.g. a 4mm
+ * slab needs ~8 Y-cells, not 96).
+ *
+ * Rule of thumb for socket quality (14.5mm MX hole):
+ *   ≥ 4 cells → visible holes (no hexagons)
+ *   ≥ 6 cells → recognisable squares
+ *   ≥ 8 cells → clean squares with minimal rounding
+ *   ≥12 cells → print-quality squares
+ */
+export interface McResolution {
+  nx: number
+  ny: number
+  nz: number
+}
+
+/** Build a uniform cubic resolution (convenience helper). */
+export function uniformRes(n: number): McResolution {
+  return { nx: n, ny: n, nz: n }
+}
+
+/**
+ * Compute per-axis resolution so every axis gets `cellsPerSocket` cells
+ * across the 14.5mm MX socket, capped at `maxN` per axis.
+ */
+export function adaptiveRes(
+  boundsMin: { x: number; y: number; z: number },
+  boundsMax: { x: number; y: number; z: number },
+  cellsPerSocket: number,
+  maxN = 256,
+): McResolution {
+  const SOCKET_MM = 14.5
+  const cellMm    = SOCKET_MM / cellsPerSocket
+  return {
+    nx: Math.min(Math.ceil((boundsMax.x - boundsMin.x) / cellMm), maxN),
+    ny: Math.min(Math.ceil((boundsMax.y - boundsMin.y) / cellMm), maxN),
+    nz: Math.min(Math.ceil((boundsMax.z - boundsMin.z) / cellMm), maxN),
+  }
+}
+
+// Legacy scalar presets — kept for sphere scenes where a uniform grid is fine.
 export const RESOLUTION = {
-  /**
-   * Synchronous main-thread placeholder — shown for ~300ms while the worker
-   * computes the real mesh. Intentionally low; don't judge geometry quality here.
-   * At sphere R=120: cell ≈ 9.6mm, socket spans ~1.5 cells.
-   */
   preview:  28,
-  /**
-   * Fast worker pass — good enough to judge key layout and spacing.
-   * Cell ≈ 5.6mm, socket spans ~2.6 cells.
-   */
   standard: 48,
-  /**
-   * Worker export pass — consistent socket shapes, printable quality.
-   * Cell ≈ 2.8mm, socket spans ~5.2 cells.
-   */
   fine:     96,
-  /**
-   * High-fidelity export — very consistent, slow (~1–2s in worker).
-   * Cell ≈ 2.1mm, socket spans ~6.9 cells.
-   * NOTE: even at this resolution, rotated sockets will be ~0.5mm rounder
-   * than axis-aligned ones. Exact socket geometry requires post-MC CSG.
-   */
   ultra:    128,
 } as const
 
@@ -58,19 +83,18 @@ export function marchingCubes(
   sdf: SdfFn,
   boundsMin: Vec3,
   boundsMax: Vec3,
-  resolution: number,
+  resolution: McResolution,
 ): Float32Array {
-  const nx = resolution
-  const ny = resolution
-  const nz = resolution
+  const { nx, ny, nz } = resolution
 
   const dx = (boundsMax.x - boundsMin.x) / nx
   const dy = (boundsMax.y - boundsMin.y) / ny
   const dz = (boundsMax.z - boundsMin.z) / nz
 
-  // Pre-allocate a generously-sized output buffer.
-  // Typical triangle count ≈ resolution² × 2; we'll slice at the end.
-  const maxTriangles = resolution * resolution * resolution * 6
+  // Pre-allocate output buffer.
+  // Worst case: 5 triangles per voxel (Marching Cubes upper bound).
+  // In practice ≪ 1 triangle/voxel for typical keyboard geometry.
+  const maxTriangles = nx * ny * nz * 5
   const out = new Float32Array(maxTriangles * 9)  // 9 floats per triangle
   let outIdx = 0
 

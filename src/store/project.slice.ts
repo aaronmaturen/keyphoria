@@ -3,9 +3,16 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { StateCreator } from 'zustand'
-import type { KeyboardSurface, Project } from '@/types'
+import type { KeyboardSurface, LayoutSettings, Project } from '@/types'
 import type { RootStore } from './root'
 import { generateDefaultLayout } from '@/features/geometry/defaultLayout'
+
+export const DEFAULT_LAYOUT_SETTINGS: LayoutSettings = {
+  rowStagger: 0,
+  splitMode:  false,
+  splitGap:   20,
+  tentDeg:    0,
+}
 
 const DEFAULT_SURFACE: KeyboardSurface = {
   kind:    'sphere',
@@ -31,6 +38,7 @@ const DEFAULT_PROJECT: Project = {
   ],
   // Pre-populate with the default layout so the scene is non-empty on load
   instances:      generateDefaultLayout(DEFAULT_SURFACE),
+  layoutSettings: DEFAULT_LAYOUT_SETTINGS,
   exportSettings: {
     format:           'stl-binary',
     resolution:       'standard',
@@ -44,6 +52,7 @@ export interface ProjectSlice {
   setSurface:            (surface: KeyboardSurface) => void
   setSurfaceWithLayout:  (surface: KeyboardSurface) => void
   setProjectName:        (name: string) => void
+  setLayoutSettings:     (settings: Partial<LayoutSettings>) => void
   resetProject:          () => void
 }
 
@@ -69,13 +78,14 @@ export const createProjectSlice: StateCreator<
    * Also clears any active selection.
    */
   setSurfaceWithLayout: (surface) =>
-    set(() => ({
+    set((state) => ({
       project: {
         ...DEFAULT_PROJECT,
-        id:              crypto.randomUUID(),
+        id:             crypto.randomUUID(),
         surface,
-        instances:       generateDefaultLayout(surface),
-        updatedAt:       new Date().toISOString(),
+        instances:      generateDefaultLayout(surface),
+        layoutSettings: state.project.layoutSettings,  // preserve current settings
+        updatedAt:      new Date().toISOString(),
       },
       selectedInstanceId: null,
     })),
@@ -85,6 +95,15 @@ export const createProjectSlice: StateCreator<
       project: {
         ...state.project,
         name,
+        updatedAt: new Date().toISOString(),
+      },
+    })),
+
+  setLayoutSettings: (settings) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        layoutSettings: { ...state.project.layoutSettings, ...settings },
         updatedAt: new Date().toISOString(),
       },
     })),

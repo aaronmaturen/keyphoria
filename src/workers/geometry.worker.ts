@@ -13,7 +13,7 @@
 
 import type { Project } from '@/types'
 import { buildSdfScene } from '@/core/sdf/scene'
-import { marchingCubes } from '@/core/mesh'
+import { marchingCubes, type McResolution } from '@/core/mesh'
 
 // ── Message protocol ──────────────────────────────────────────────────────────
 
@@ -21,7 +21,7 @@ export interface WorkerRequest {
   id:          string
   project:     Project
   /** Override resolution — defaults to exportResolution from the scene */
-  resolution?: number
+  resolution?: McResolution
 }
 
 export interface WorkerResponseOk {

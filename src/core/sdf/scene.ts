@@ -15,19 +15,27 @@ import { sdfSphere, sdfBox } from './primitives'
 import { opSubtract, opSubtractAll } from './operations'
 import { tfTranslate, tfPlaceOnSphere } from './transforms'
 import { thetaFromPosition } from '@/features/geometry/defaultLayout'
+import { getEffectivePosition } from '@/features/geometry/layoutTransform'
+import { type McResolution, adaptiveRes, uniformRes } from '@/core/mesh/marchingCubes'
 
 // ── Scene description ─────────────────────────────────────────────────────────
 
 export interface SdfScene {
   /** The composed SDF for the entire scene */
-  readonly sdf: SdfFn
+  readonly sdf:       SdfFn
   /** Axis-aligned bounding box for marching cubes */
   readonly boundsMin: Vec3
   readonly boundsMax: Vec3
-  /** Recommended grid resolution for interactive preview */
-  readonly previewResolution: number
-  /** Recommended grid resolution for print-quality export */
-  readonly exportResolution: number
+  /**
+   * Per-axis voxel resolution for the synchronous preview pass.
+   * Targets 4–5 cells across the 14.5mm MX socket — fast but recognisable.
+   */
+  readonly previewResolution: McResolution
+  /**
+   * Per-axis voxel resolution for the worker export pass.
+   * Targets 10–12 cells across the socket — clean squares, print-quality.
+   */
+  readonly exportResolution: McResolution
 }
 
 // ── Socket geometry constants ─────────────────────────────────────────────────
@@ -60,8 +68,8 @@ export function buildSdfScene(project: Project): SdfScene {
     sdf: sdfSphere(50),
     boundsMin: { x: -60, y: -60, z: -60 },
     boundsMax: { x:  60, y:  60, z:  60 },
-    previewResolution: 24,
-    exportResolution:  48,
+    previewResolution: uniformRes(24),
+    exportResolution:  uniformRes(48),
   }
 }
 
@@ -77,29 +85,33 @@ function buildSphericalScene(surface: SphereSurface, project: Project): SdfScene
   const shell: SdfFn = (p) => opSubtract(outerSphere, innerSphere)(p)
 
   // Build one socket cutter per key instance
-  const sockets = buildSphereSockets(project.instances, project.modules)
+  const sockets = buildSphereSockets(project.instances, project.modules, project.layoutSettings)
 
   const sdf = opSubtractAll(shell, sockets)
   const pad = R * 0.12
 
+  const bMin = { x: -(R + pad), y: -(R + pad), z: -(R + pad) }
+  const bMax = { x:  (R + pad), y:  (R + pad), z:  (R + pad) }
   return {
     sdf,
-    boundsMin: { x: -(R + pad), y: -(R + pad), z: -(R + pad) },
-    boundsMax: { x:  (R + pad), y:  (R + pad), z:  (R + pad) },
-    previewResolution: 48,   // ~3.4 cells across socket — fast worker pass
-    exportResolution:  96,   // ~5.2 cells across socket — consistent squares
+    boundsMin: bMin,
+    boundsMax: bMax,
+    // Sphere uses uniform grid — socket depth ≈ diameter at any angle
+    previewResolution: adaptiveRes(bMin, bMax, 4, 96),   // ~4 cells/socket fast
+    exportResolution:  adaptiveRes(bMin, bMax, 9, 192),  // ~9 cells/socket crisp
   }
 }
 
 function buildSphereSockets(
   instances: ReadonlyArray<KeyInstance>,
   modules:   ReadonlyArray<KeyModule>,
+  settings:  import('@/types').LayoutSettings,
 ): SdfFn[] {
   return instances.map((instance) => {
     const module = modules.find((m) => m.id === instance.moduleId)
     const half   = socketHalfForModule(module)
-    const pos    = instance.transform.position
-    // Derive the outward-facing angle from the key's world position
+    const pos    = getEffectivePosition(instance, settings)
+    // Derive the outward-facing angle from the key's effective world position
     const theta  = thetaFromPosition(pos.x, pos.z)
     return tfPlaceOnSphere(pos, theta, sdfBox(half))
   })
@@ -107,23 +119,62 @@ function buildSphereSockets(
 
 // ── Planar keyboard surface ───────────────────────────────────────────────────
 
-function buildPlanarScene(surface: PlaneSurface, project: Project): SdfScene {
-  const hw = surface.width / 2
-  const hd = surface.depth / 2
-  const ht = 4  // 4mm slab thickness
+/**
+ * Build a tight bounding box around the actual key positions, ignoring the
+ * nominal surface.width/depth.  This concentrates the marching-cubes resolution
+ * budget on the geometry that matters instead of empty slab space.
+ *
+ * socketOuter = half-size of MX socket (7.25 mm) + case wall material (8 mm)
+ * domainPad   = extra domain beyond the slab edge (gives MC a clean boundary)
+ */
+const SOCKET_OUTER = 7.25 + 8   // 15.25 mm — socket + wall
+const DOMAIN_PAD   = 4           // mm extra beyond slab edge
 
-  const slab: SdfFn = sdfBox({ x: hw, y: ht, z: hd })
+function planarBounds(instances: ReadonlyArray<KeyInstance>, settings: import('@/types').LayoutSettings) {
+  if (instances.length === 0) {
+    // No keys — use a minimal default slab
+    return { minX: -80, maxX: 80, minZ: -50, maxZ: 50, cx: 0, cz: 0 }
+  }
+  const positions = instances.map((inst) => getEffectivePosition(inst, settings))
+  const xs = positions.map((p) => p.x)
+  const zs = positions.map((p) => p.z)
+  const minX = Math.min(...xs) - SOCKET_OUTER
+  const maxX = Math.max(...xs) + SOCKET_OUTER
+  const minZ = Math.min(...zs) - SOCKET_OUTER
+  const maxZ = Math.max(...zs) + SOCKET_OUTER
+  return {
+    minX, maxX, minZ, maxZ,
+    cx: (minX + maxX) / 2,
+    cz: (minZ + maxZ) / 2,
+  }
+}
 
-  const sockets = buildPlaneSockets(project.instances, project.modules, ht)
+function buildPlanarScene(_surface: PlaneSurface, project: Project): SdfScene {
+  const ht       = 4   // slab thickness half-extent (mm)
+  const { instances, modules, layoutSettings } = project
 
-  const sdf = opSubtractAll(slab, sockets)
+  const b   = planarBounds(instances, layoutSettings)
+  const slabHx = (b.maxX - b.minX) / 2
+  const slabHz = (b.maxZ - b.minZ) / 2
+
+  // Slab centred at the layout centre (usually ≈ origin for centred imports)
+  const slab: SdfFn = (p) =>
+    sdfBox({ x: slabHx, y: ht, z: slabHz })({ x: p.x - b.cx, y: p.y, z: p.z - b.cz })
+
+  const sockets = buildPlaneSockets(instances, modules, ht, layoutSettings)
+  const sdf     = opSubtractAll(slab, sockets)
+
+  const bMin = { x: b.minX - DOMAIN_PAD, y: -(ht + DOMAIN_PAD), z: b.minZ - DOMAIN_PAD }
+  const bMax = { x: b.maxX + DOMAIN_PAD, y:  (ht + DOMAIN_PAD), z: b.maxZ + DOMAIN_PAD }
 
   return {
     sdf,
-    boundsMin: { x: -(hw + 5), y: -(ht + 5), z: -(hd + 5) },
-    boundsMax: { x:  (hw + 5), y:  (ht + 5), z:  (hd + 5) },
-    previewResolution: 48,
-    exportResolution:  96,
+    boundsMin: bMin,
+    boundsMax: bMax,
+    // Preview: 5 cells/socket — hexagons gone, squares recognisable, fast
+    previewResolution: adaptiveRes(bMin, bMax, 5,  128),
+    // Export:  12 cells/socket — clean sharp-cornered squares
+    exportResolution:  adaptiveRes(bMin, bMax, 12, 256),
   }
 }
 
@@ -131,12 +182,13 @@ function buildPlaneSockets(
   instances: ReadonlyArray<KeyInstance>,
   modules:   ReadonlyArray<KeyModule>,
   slabHalfH: number,
+  settings:  import('@/types').LayoutSettings,
 ): SdfFn[] {
   return instances.map((instance) => {
     const module      = modules.find((m) => m.id === instance.moduleId)
     const socketHalf  = socketHalfForModule(module)
     const half: Vec3  = { x: socketHalf.y, y: slabHalfH + 2, z: socketHalf.z }
-    const pos         = instance.transform.position
+    const pos         = getEffectivePosition(instance, settings)
     // Plane socket: just translate — no rotation needed
     return tfTranslate({ x: pos.x, y: 0, z: pos.z }, sdfBox(half))
   })

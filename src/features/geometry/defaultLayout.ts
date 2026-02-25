@@ -50,8 +50,10 @@ function sphereLayout(surface: SphereSurface): KeyInstance[] {
         rotation: IDENTITY_TRANSFORM.rotation,
         scale:    IDENTITY_TRANSFORM.scale,
       },
-      row: 0,
-      col: i,
+      row:     0,
+      col:     i,
+      uWidth:  1,
+      uHeight: 1,
     } satisfies KeyInstance
   })
 }
@@ -74,8 +76,10 @@ function planeLayout(_surface: PlaneSurface): KeyInstance[] {
         rotation: IDENTITY_TRANSFORM.rotation,
         scale:    IDENTITY_TRANSFORM.scale,
       },
-      row: 0,
-      col: i,
+      row:     0,
+      col:     i,
+      uWidth:  1,
+      uHeight: 1,
     } satisfies KeyInstance
   })
 }

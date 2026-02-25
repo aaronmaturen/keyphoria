@@ -1,1 +1,8 @@
-export { marchingCubes, trianglesToPositionBuffer, RESOLUTION } from './marchingCubes'
+export {
+  marchingCubes,
+  trianglesToPositionBuffer,
+  RESOLUTION,
+  uniformRes,
+  adaptiveRes,
+  type McResolution,
+} from './marchingCubes'

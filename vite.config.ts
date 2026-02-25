@@ -1,9 +1,8 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'path'
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
@@ -16,5 +15,10 @@ export default defineConfig({
   },
   worker: {
     format: 'es',
+  },
+  test: {
+    environment: 'node',
+    include:     ['src/**/__tests__/**/*.test.ts'],
+    globals:     false,   // use explicit imports (describe, it, expect)
   },
 })

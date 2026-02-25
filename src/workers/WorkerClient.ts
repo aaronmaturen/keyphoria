@@ -46,7 +46,7 @@ export class WorkerClient {
     }
   }
 
-  requestMesh(project: Project, resolution?: number): Promise<Float32Array> {
+  requestMesh(project: Project, resolution?: import('@/core/mesh').McResolution): Promise<Float32Array> {
     return new Promise<Float32Array>((resolve, reject) => {
       const id = crypto.randomUUID()
       this.pending.set(id, { resolve, reject })

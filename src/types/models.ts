@@ -63,12 +63,48 @@ export interface KeyModule {
  * for geometry parameters.
  */
 export interface KeyInstance {
-  readonly id: string
+  readonly id:       string
   readonly moduleId: string
   readonly transform: Transform
   /** Row / column logical position for firmware generation */
   readonly row: number
   readonly col: number
+  /**
+   * Key size in key-units (1u = 19.05 mm).
+   * Drives keycap clearance volumes and visual representation.
+   * The switch socket cutout size is determined by switchType, not key size.
+   */
+  readonly uWidth:  number
+  readonly uHeight: number
+}
+
+// ── Layout settings ───────────────────────────────────────────────────────────
+
+/**
+ * Global layout transforms applied on top of per-key instance positions.
+ * These are view-layer transforms: they do not modify KeyInstance.transform;
+ * geometry and hit-testing both route through getEffectivePosition().
+ */
+export interface LayoutSettings {
+  /**
+   * Per-row X stagger in key units.
+   * Row n is shifted right by n × rowStagger × 19.05 mm.
+   * Standard staggered: 0.25. Ortholinear: 0.
+   */
+  readonly rowStagger: number
+  /**
+   * Enable split-layout mode: left and right halves are offset along X.
+   */
+  readonly splitMode: boolean
+  /**
+   * Gap between split halves in mm (total — each half moves by half this value).
+   */
+  readonly splitGap: number
+  /**
+   * Tenting angle in degrees — stored for future implementation.
+   * Positive = right edge raised.
+   */
+  readonly tentDeg: number
 }
 
 // ── Export settings ───────────────────────────────────────────────────────────
@@ -96,8 +132,9 @@ export interface Project {
   readonly createdAt: string   // ISO-8601
   readonly updatedAt: string   // ISO-8601
 
-  readonly surface: KeyboardSurface
-  readonly modules: ReadonlyArray<KeyModule>
-  readonly instances: ReadonlyArray<KeyInstance>
+  readonly surface:        KeyboardSurface
+  readonly modules:        ReadonlyArray<KeyModule>
+  readonly instances:      ReadonlyArray<KeyInstance>
+  readonly layoutSettings: LayoutSettings
   readonly exportSettings: ExportSettings
 }

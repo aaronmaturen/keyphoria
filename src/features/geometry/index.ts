@@ -6,3 +6,4 @@ export {
   thetaFromPosition,
   positionFromTheta,
 }                             from './defaultLayout'
+export { getEffectivePosition, U_MM } from './layoutTransform'

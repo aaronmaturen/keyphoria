@@ -13,6 +13,7 @@ export type {
   KeyboardSurface,
   KeyModule,
   KeyInstance,
+  LayoutSettings,
   ExportSettings,
   Project,
 } from './models'

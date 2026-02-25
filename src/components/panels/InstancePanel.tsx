@@ -205,6 +205,18 @@ export function InstancePanel() {
             </div>
           </div>
 
+          {/* Key unit size */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div style={rowStyle}>
+              <span style={labelStyle}>Width</span>
+              <span style={valueStyle}>{selected.uWidth}u</span>
+            </div>
+            <div style={rowStyle}>
+              <span style={labelStyle}>Height</span>
+              <span style={valueStyle}>{selected.uHeight}u</span>
+            </div>
+          </div>
+
           <div style={dividerStyle} />
 
           {/* Position — sphere */}
@@ -368,8 +380,7 @@ function buildNextInstance(
         rotation: IDENTITY_TRANSFORM.rotation,
         scale:    IDENTITY_TRANSFORM.scale,
       },
-      row: 0,
-      col: existing.length,
+      row: 0, col: existing.length, uWidth: 1, uHeight: 1,
     }
   }
 
@@ -385,8 +396,7 @@ function buildNextInstance(
         rotation: IDENTITY_TRANSFORM.rotation,
         scale:    IDENTITY_TRANSFORM.scale,
       },
-      row: 0,
-      col: existing.length,
+      row: 0, col: existing.length, uWidth: 1, uHeight: 1,
     }
   }
 
@@ -395,7 +405,6 @@ function buildNextInstance(
     id:       crypto.randomUUID(),
     moduleId: DEFAULT_MODULE_ID,
     transform: IDENTITY_TRANSFORM,
-    row:      0,
-    col:      existing.length,
+    row: 0, col: existing.length, uWidth: 1, uHeight: 1,
   }
 }
