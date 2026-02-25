@@ -2,18 +2,19 @@
 // SDF Scene builder
 //
 // Converts a serialisable Project into a composed SdfFn + bounding info.
-// This is the bridge between the domain model and the geometry engine.
+// Socket cutters are driven by project.instances — zero hardcoded geometry.
 //
 // No Three.js. No React. No UI state.
 // Must be importable from both the main thread and a Worker.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Vec3 } from '@/types'
-import type { Project, SphereSurface, PlaneSurface } from '@/types'
+import type { Project, SphereSurface, PlaneSurface, KeyInstance, KeyModule } from '@/types'
 import type { SdfFn } from './types'
 import { sdfSphere, sdfBox } from './primitives'
 import { opSubtract, opSubtractAll } from './operations'
-import { tfPlaceOnSphere } from './transforms'
+import { tfTranslate, tfPlaceOnSphere } from './transforms'
+import { thetaFromPosition } from '@/features/geometry/defaultLayout'
 
 // ── Scene description ─────────────────────────────────────────────────────────
 
@@ -29,20 +30,32 @@ export interface SdfScene {
   readonly exportResolution: number
 }
 
+// ── Socket geometry constants ─────────────────────────────────────────────────
+
+/** MX-style socket cut: 14.5mm square, 16mm deep (8mm each side of surface) */
+const MX_SOCKET_HALF:   Vec3 = { x: 8,    y: 7.25, z: 7.25 }
+/** Choc-style socket: slightly shallower */
+const CHOC_SOCKET_HALF: Vec3 = { x: 6,    y: 7.25, z: 7.25 }
+
+function socketHalfForModule(module: KeyModule | undefined): Vec3 {
+  if (module?.switchType === 'choc') return CHOC_SOCKET_HALF
+  return MX_SOCKET_HALF  // default = MX
+}
+
 // ── Entry point ───────────────────────────────────────────────────────────────
 
 export function buildSdfScene(project: Project): SdfScene {
   const { surface } = project
 
   if (surface.kind === 'sphere') {
-    return buildSphericalScene(surface as SphereSurface)
+    return buildSphericalScene(surface as SphereSurface, project)
   }
 
   if (surface.kind === 'plane') {
-    return buildPlanarScene(surface as PlaneSurface)
+    return buildPlanarScene(surface as PlaneSurface, project)
   }
 
-  // Fallback for 'custom' — single sphere
+  // Fallback for 'custom' — single sphere, no sockets
   return {
     sdf: sdfSphere(50),
     boundsMin: { x: -60, y: -60, z: -60 },
@@ -54,84 +67,54 @@ export function buildSdfScene(project: Project): SdfScene {
 
 // ── Spherical keyboard surface ────────────────────────────────────────────────
 
-function buildSphericalScene(surface: SphereSurface): SdfScene {
+function buildSphericalScene(surface: SphereSurface, project: Project): SdfScene {
   const R         = surface.radius
-  const arcSpan   = surface.arcSpan
   const thickness = 5   // mm wall thickness
 
-  // Sphere shell = outer sphere subtract inner sphere
+  // Shell = outer sphere subtract inner sphere
   const outerSphere = sdfSphere(R)
   const innerSphere = sdfSphere(R - thickness)
   const shell: SdfFn = (p) => opSubtract(outerSphere, innerSphere)(p)
 
-  // MX-style key socket cutters
-  // Each socket is a box (14.5mm square, 16mm deep) placed on the sphere surface
-  // and oriented outward along the radial direction.
-  const COUNT = 6
-  const socketHalf: Vec3 = { x: 8, y: 7.25, z: 7.25 }
-  const socketSdf   = sdfBox(socketHalf)
-
-  const sockets: SdfFn[] = []
-
-  for (let i = 0; i < COUNT; i++) {
-    const t = i / (COUNT - 1)
-    // theta: angle around Y axis
-    const theta = -arcSpan / 2 + t * arcSpan
-
-    // Key position on sphere surface — in our rotateY convention,
-    // rotating (R,0,0) by theta gives (R·cos θ, 0, −R·sin θ)
-    const keyPos: Vec3 = {
-      x:  R * Math.cos(theta),
-      y:  0,
-      z: -R * Math.sin(theta),
-    }
-
-    // tfPlaceOnSphere: translate to keyPos then apply inverse rotateY(theta)
-    // so the socket SDF is evaluated in the key's local frame where
-    // the outward normal is the local +X axis.
-    sockets.push(tfPlaceOnSphere(keyPos, theta, socketSdf))
-  }
+  // Build one socket cutter per key instance
+  const sockets = buildSphereSockets(project.instances, project.modules)
 
   const sdf = opSubtractAll(shell, sockets)
-
-  const pad = R * 0.12  // 12% padding
+  const pad = R * 0.12
 
   return {
     sdf,
     boundsMin: { x: -(R + pad), y: -(R + pad), z: -(R + pad) },
     boundsMax: { x:  (R + pad), y:  (R + pad), z:  (R + pad) },
-    previewResolution: 28,
-    exportResolution:  52,
+    previewResolution: 48,   // ~3.4 cells across socket — fast worker pass
+    exportResolution:  96,   // ~5.2 cells across socket — consistent squares
   }
+}
+
+function buildSphereSockets(
+  instances: ReadonlyArray<KeyInstance>,
+  modules:   ReadonlyArray<KeyModule>,
+): SdfFn[] {
+  return instances.map((instance) => {
+    const module = modules.find((m) => m.id === instance.moduleId)
+    const half   = socketHalfForModule(module)
+    const pos    = instance.transform.position
+    // Derive the outward-facing angle from the key's world position
+    const theta  = thetaFromPosition(pos.x, pos.z)
+    return tfPlaceOnSphere(pos, theta, sdfBox(half))
+  })
 }
 
 // ── Planar keyboard surface ───────────────────────────────────────────────────
 
-function buildPlanarScene(surface: PlaneSurface): SdfScene {
-  const hw = surface.width  / 2
-  const hd = surface.depth  / 2
+function buildPlanarScene(surface: PlaneSurface, project: Project): SdfScene {
+  const hw = surface.width / 2
+  const hd = surface.depth / 2
   const ht = 4  // 4mm slab thickness
 
-  // Flat slab
   const slab: SdfFn = sdfBox({ x: hw, y: ht, z: hd })
 
-  // 6 key socket cutters arranged in a row
-  const COUNT   = 6
-  const spacing = 21          // ~1u spacing (19.05mm + gap)
-  const totalW  = (COUNT - 1) * spacing
-  const socketH: Vec3 = { x: 7.25, y: ht + 2, z: 7.25 }
-  const socketSdf = sdfBox(socketH)
-
-  const sockets: SdfFn[] = []
-  for (let i = 0; i < COUNT; i++) {
-    const x = -totalW / 2 + i * spacing
-    // inline translate — no nested closure
-    const ox = x, oy = 0, oz = 0
-    const s = socketSdf
-    sockets.push(({ x: px, y: py, z: pz }) =>
-      s({ x: px - ox, y: py - oy, z: pz - oz })
-    )
-  }
+  const sockets = buildPlaneSockets(project.instances, project.modules, ht)
 
   const sdf = opSubtractAll(slab, sockets)
 
@@ -139,7 +122,22 @@ function buildPlanarScene(surface: PlaneSurface): SdfScene {
     sdf,
     boundsMin: { x: -(hw + 5), y: -(ht + 5), z: -(hd + 5) },
     boundsMax: { x:  (hw + 5), y:  (ht + 5), z:  (hd + 5) },
-    previewResolution: 32,
-    exportResolution:  56,
+    previewResolution: 48,
+    exportResolution:  96,
   }
+}
+
+function buildPlaneSockets(
+  instances: ReadonlyArray<KeyInstance>,
+  modules:   ReadonlyArray<KeyModule>,
+  slabHalfH: number,
+): SdfFn[] {
+  return instances.map((instance) => {
+    const module      = modules.find((m) => m.id === instance.moduleId)
+    const socketHalf  = socketHalfForModule(module)
+    const half: Vec3  = { x: socketHalf.y, y: slabHalfH + 2, z: socketHalf.z }
+    const pos         = instance.transform.position
+    // Plane socket: just translate — no rotation needed
+    return tfTranslate({ x: pos.x, y: 0, z: pos.z }, sdfBox(half))
+  })
 }

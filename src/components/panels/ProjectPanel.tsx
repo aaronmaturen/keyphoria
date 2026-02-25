@@ -22,9 +22,9 @@ const SURFACE_OPTIONS: { label: string; value: KeyboardSurface }[] = [
 ]
 
 export function ProjectPanel() {
-  const project     = useStore((s) => s.project)
-  const setSurface  = useStore((s) => s.setSurface)
-  const setName     = useStore((s) => s.setProjectName)
+  const project               = useStore((s) => s.project)
+  const setSurfaceWithLayout  = useStore((s) => s.setSurfaceWithLayout)
+  const setName               = useStore((s) => s.setProjectName)
   const instances   = project.instances
 
   return (
@@ -88,7 +88,7 @@ export function ProjectPanel() {
             return (
               <button
                 key={opt.label}
-                onClick={() => setSurface(opt.value)}
+                onClick={() => setSurfaceWithLayout(opt.value)}
                 style={{
                   textAlign: 'left',
                   padding: '0.45rem 0.75rem',

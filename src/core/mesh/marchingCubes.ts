@@ -18,12 +18,29 @@ import { edgeTable, triTable } from './tables'
 // ── Resolution presets ────────────────────────────────────────────────────────
 
 export const RESOLUTION = {
-  /** Fast synchronous preview — ~5ms for a sphere120 scene */
+  /**
+   * Synchronous main-thread placeholder — shown for ~300ms while the worker
+   * computes the real mesh. Intentionally low; don't judge geometry quality here.
+   * At sphere R=120: cell ≈ 9.6mm, socket spans ~1.5 cells.
+   */
   preview:  28,
-  /** Worker-based quality preview — ~40ms */
+  /**
+   * Fast worker pass — good enough to judge key layout and spacing.
+   * Cell ≈ 5.6mm, socket spans ~2.6 cells.
+   */
   standard: 48,
-  /** Print-quality export — ~150ms */
-  fine:     72,
+  /**
+   * Worker export pass — consistent socket shapes, printable quality.
+   * Cell ≈ 2.8mm, socket spans ~5.2 cells.
+   */
+  fine:     96,
+  /**
+   * High-fidelity export — very consistent, slow (~1–2s in worker).
+   * Cell ≈ 2.1mm, socket spans ~6.9 cells.
+   * NOTE: even at this resolution, rotated sockets will be ~0.5mm rounder
+   * than axis-aligned ones. Exact socket geometry requires post-MC CSG.
+   */
+  ultra:    128,
 } as const
 
 // ── Main function ─────────────────────────────────────────────────────────────
