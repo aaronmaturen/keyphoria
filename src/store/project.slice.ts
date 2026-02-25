@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { StateCreator } from 'zustand'
-import type { KeyboardSurface, LayoutSettings, Project } from '@/types'
+import type { KeyboardSurface, LayoutSettings, CaseSettings, Project } from '@/types'
 import type { RootStore } from './root'
 import { generateDefaultLayout } from '@/features/geometry/defaultLayout'
 
@@ -14,10 +14,28 @@ export const DEFAULT_LAYOUT_SETTINGS: LayoutSettings = {
   tentDeg:    0,
 }
 
+export const DEFAULT_CASE_SETTINGS: CaseSettings = {
+  // wallThickness must be ≥ 2×pinRadius + 1 mm so corner bosses fit in wall material.
+  // Default: 4 mm wall, 1.5 mm pin → 4 − 1.5 − 0.5 = 2.0 mm from inner cavity edge.
+  wallThickness:           4.0,
+  floorThickness:          2.0,
+  shellHeight:             12.0,
+  cornerRadius:            3.0,
+  // Split at the plate bottom face (Y = −plateHy = −4 mm).
+  // The shell rim is flush with the plate bottom; the plate rests on top of the shell.
+  lidSeparationY:          -4,
+  pinRadius:               1.5,
+  pinHeight:               3.0,
+  includeControllerCavity: false,
+  cutouts:                 [],
+  exportPart:              'both',
+  showInViewport:          false,
+}
+
 const DEFAULT_SURFACE: KeyboardSurface = {
-  kind:    'sphere',
-  radius:  120,
-  arcSpan: Math.PI / 1.5,
+  kind:  'plane',
+  width: 300,
+  depth: 120,
 }
 
 const DEFAULT_PROJECT: Project = {
@@ -53,6 +71,10 @@ export interface ProjectSlice {
   setSurfaceWithLayout:  (surface: KeyboardSurface) => void
   setProjectName:        (name: string) => void
   setLayoutSettings:     (settings: Partial<LayoutSettings>) => void
+  /** Apply a partial update to caseSettings (creates it from defaults if absent). */
+  setCaseSettings:       (settings: Partial<CaseSettings>) => void
+  /** Remove caseSettings entirely, reverting to keyfield-only mode. */
+  clearCaseSettings:     () => void
   resetProject:          () => void
 }
 
@@ -104,6 +126,27 @@ export const createProjectSlice: StateCreator<
       project: {
         ...state.project,
         layoutSettings: { ...state.project.layoutSettings, ...settings },
+        updatedAt: new Date().toISOString(),
+      },
+    })),
+
+  setCaseSettings: (settings) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        caseSettings: {
+          ...(state.project.caseSettings ?? DEFAULT_CASE_SETTINGS),
+          ...settings,
+        },
+        updatedAt: new Date().toISOString(),
+      },
+    })),
+
+  clearCaseSettings: () =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        caseSettings: undefined,
         updatedAt: new Date().toISOString(),
       },
     })),

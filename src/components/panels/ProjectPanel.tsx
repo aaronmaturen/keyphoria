@@ -7,14 +7,14 @@ import { useStore } from '@/store'
 import type { KeyboardSurface } from '@/types'
 
 const SURFACE_OPTIONS: { label: string; value: KeyboardSurface }[] = [
-  {
-    label: 'Sphere (r=120mm)',
-    value: { kind: 'sphere', radius: 120, arcSpan: Math.PI / 1.5 },
-  },
-  {
-    label: 'Sphere (r=80mm)',
-    value: { kind: 'sphere', radius: 80, arcSpan: Math.PI / 1.4 },
-  },
+  // {
+  //   label: 'Sphere (r=120mm)',
+  //   value: { kind: 'sphere', radius: 120, arcSpan: Math.PI / 1.5 },
+  // },
+  // {
+  //   label: 'Sphere (r=80mm)',
+  //   value: { kind: 'sphere', radius: 80, arcSpan: Math.PI / 1.4 },
+  // },
   {
     label: 'Plane',
     value: { kind: 'plane', width: 300, depth: 120 },

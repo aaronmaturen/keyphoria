@@ -15,5 +15,9 @@ export type {
   KeyInstance,
   LayoutSettings,
   ExportSettings,
+  WallSide,
+  CaseCutoutKind,
+  CaseCutoutSpec,
+  CaseSettings,
   Project,
 } from './models'

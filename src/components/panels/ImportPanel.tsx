@@ -99,9 +99,7 @@ export function ImportPanel() {
   const canImport = !error && summary !== null && summary.keyCount > 0
 
   return (
-    <section className="panel">
-      <h2 className="panel-heading">Import KLE</h2>
-
+    <div>
       {/* ── Preset picker ────────────────────────────────────────────────── */}
       <div className="mb-3">
         <label className="panel-label mb-1 block">Preset layout</label>
@@ -234,6 +232,6 @@ export function ImportPanel() {
         </a>
         {' '}→ Raw Data tab, then paste above.
       </p>
-    </section>
+    </div>
   )
 }

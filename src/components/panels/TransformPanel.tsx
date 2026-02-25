@@ -17,9 +17,7 @@ export function TransformPanel() {
   const setLayoutSettings = useStore((s) => s.setLayoutSettings)
 
   return (
-    <section className="panel">
-      <h2 className="panel-heading">Global Transforms</h2>
-
+    <div>
       {/* ── Row stagger ─────────────────────────────────────────────────── */}
       <div className="space-y-1">
         <div className="flex items-center justify-between">
@@ -112,6 +110,6 @@ export function TransformPanel() {
           className="slider w-full cursor-not-allowed"
         />
       </div>
-    </section>
+    </div>
   )
 }

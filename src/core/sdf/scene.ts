@@ -12,11 +12,13 @@ import type { Vec3 } from '@/types'
 import type { Project, SphereSurface, PlaneSurface, KeyInstance, KeyModule } from '@/types'
 import type { SdfFn } from './types'
 import { sdfSphere, sdfBox } from './primitives'
-import { opSubtract, opSubtractAll } from './operations'
+import { opSubtract, opSubtractAll, opUnion } from './operations'
 import { tfTranslate, tfPlaceOnSphere } from './transforms'
 import { thetaFromPosition } from '@/features/geometry/defaultLayout'
 import { getEffectivePosition } from '@/features/geometry/layoutTransform'
 import { type McResolution, adaptiveRes, uniformRes } from '@/core/mesh/marchingCubes'
+import type { CaseBounds } from './case'
+import { buildBottomShell, buildTopShell } from './case'
 
 // ── Scene description ─────────────────────────────────────────────────────────
 
@@ -192,4 +194,104 @@ function buildPlaneSockets(
     // Plane socket: just translate — no rotation needed
     return tfTranslate({ x: pos.x, y: 0, z: pos.z }, sdfBox(half))
   })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Case scene builder
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Half-thickness of the planar key plate in mm (matches buildPlanarScene). */
+const PLATE_HALF_Y = 4
+
+/**
+ * Derive a CaseBounds from the project's key layout.
+ * Returns null if the surface is not planar (case generation is planar-only in Phase 5).
+ */
+function caseBoundsFromProject(project: Project): CaseBounds | null {
+  if (project.surface.kind !== 'plane') return null
+  const { instances, layoutSettings } = project
+  const b = planarBounds(instances, layoutSettings)
+  return {
+    cx:      b.cx,
+    cz:      b.cz,
+    hx:      (b.maxX - b.minX) / 2,
+    hz:      (b.maxZ - b.minZ) / 2,
+    plateHy: PLATE_HALF_Y,
+  }
+}
+
+/**
+ * Reconstruct the planar keyfield SDF (slab + socket cutouts).
+ * Used by buildTopShell so the top plate has proper switch openings.
+ */
+function keyfieldSdf(project: Project, bounds: CaseBounds): SdfFn {
+  const { instances, modules, layoutSettings } = project
+  const { cx, cz, hx, hz, plateHy } = bounds
+  const slab: SdfFn = (p) =>
+    sdfBox({ x: hx, y: plateHy, z: hz })({ x: p.x - cx, y: p.y, z: p.z - cz })
+  const sockets = buildPlaneSockets(instances, modules, plateHy, layoutSettings)
+  return opSubtractAll(slab, sockets)
+}
+
+/**
+ * Build an SdfScene for a single case part: 'top', 'bottom', or their union.
+ *
+ * Returns null when the project surface is not planar (not supported yet).
+ */
+export function buildCasePart(
+  project: Project,
+  part: 'top' | 'bottom' | 'both',
+): SdfScene | null {
+  const cs = project.caseSettings
+  if (!cs) return null
+
+  const cb = caseBoundsFromProject(project)
+  if (!cb) return null   // non-planar — not yet supported
+
+  const { cx, cz, hx, hz, plateHy } = cb
+  const { wallThickness, shellHeight, lidSeparationY, cornerRadius } = cs
+
+  // ── Build individual part SDFs ────────────────────────────────────────────
+  let sdf: SdfFn
+
+  if (part === 'bottom') {
+    sdf = buildBottomShell(cb, cs)
+  } else if (part === 'top') {
+    const kf = keyfieldSdf(project, cb)
+    sdf = buildTopShell(kf, cb, cs)
+  } else {
+    // 'both' — preview union
+    const bottom = buildBottomShell(cb, cs)
+    const kf     = keyfieldSdf(project, cb)
+    const top    = buildTopShell(kf, cb, cs)
+    sdf = opUnion(bottom, top)
+  }
+
+  // ── Bounding box for marching cubes ──────────────────────────────────────
+  // Covers both parts so the same bounds work for 'both' and either part.
+  const pad    = DOMAIN_PAD + 2
+  const caseXZ = Math.max(hx, hz) + wallThickness + cornerRadius
+  const caseYHigh = plateHy + 2
+  const caseYLow  = lidSeparationY - shellHeight - 2
+
+  const bMin: Vec3 = { x: cx - caseXZ - pad, y: caseYLow  - pad, z: cz - caseXZ - pad }
+  const bMax: Vec3 = { x: cx + caseXZ + pad, y: caseYHigh + pad, z: cz + caseXZ + pad }
+
+  return {
+    sdf,
+    boundsMin: bMin,
+    boundsMax: bMax,
+    // Case has large flat surfaces — use socket pitch as feature size target
+    previewResolution: adaptiveRes(bMin, bMax, 5,  160),
+    exportResolution:  adaptiveRes(bMin, bMax, 14, 320),
+  }
+}
+
+/**
+ * Convenience wrapper: build the case scene according to project.caseSettings.exportPart.
+ * Returns null if caseSettings is absent or the surface type is unsupported.
+ */
+export function buildCaseScene(project: Project): SdfScene | null {
+  const part = project.caseSettings?.exportPart ?? 'both'
+  return buildCasePart(project, part)
 }

@@ -115,4 +115,14 @@ export class PlaceholderEngine implements GeometryEngine {
   async generatePrintMesh(project: Project): Promise<Float32Array> {
     return getWorkerClient().requestMesh(project)
   }
+
+  // ── Case — stubs (PlaceholderEngine does not generate case geometry) ───────
+
+  generateCasePreview(_project: Project, _part: 'top' | 'bottom' | 'both'): THREE.BufferGeometry[] {
+    return []
+  }
+
+  generateCaseMesh(_project: Project, _part: 'top' | 'bottom'): Promise<Float32Array> {
+    return Promise.resolve(new Float32Array(0))
+  }
 }

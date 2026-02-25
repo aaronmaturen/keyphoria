@@ -14,7 +14,7 @@
 // NO geometry math. NO business logic. Pure rendering wiring.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { TrackballControls } from 'three/addons/controls/TrackballControls.js'
 import { useStore } from '@/store'
@@ -26,10 +26,10 @@ import { getEffectivePosition } from '@/features/geometry/layoutTransform'
 // Singleton engine — lives outside React lifecycle
 const engine: GeometryEngine = new SdfEngine()
 
-// Gulf lighting colours
-const AMBIENT_COLOR = 0x1a3a5c
-const RIM_COLOR     = 0xff7a28
-const FILL_COLOR    = 0x0d2744
+// Lighting colours — tuned for warm-100 (#f3f2ee) light background
+const AMBIENT_COLOR = 0xffffff   // neutral white ambient, reduced intensity
+const RIM_COLOR     = 0xff7a28   // gulf orange accent rim — unchanged
+const FILL_COLOR    = 0xf0e8d8   // warm soft fill from below
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -40,16 +40,32 @@ export function KeyboardScene() {
   const cameraRef        = useRef<THREE.PerspectiveCamera | null>(null)
   const controlsRef      = useRef<TrackballControls | null>(null)
   const meshGroupRef     = useRef<THREE.Group | null>(null)
+  const caseGroupRef     = useRef<THREE.Group | null>(null)
   const hitGroupRef      = useRef<THREE.Group | null>(null)
   const highlightGroupRef= useRef<THREE.Group | null>(null)
   const frameRef         = useRef<number | null>(null)
   const raycasterRef     = useRef(new THREE.Raycaster())
+
+  // ── Rendering indicator ───────────────────────────────────────────────────
+  // A counter lets keyfield and case workers overlap without fighting each other.
+  const renderingCountRef = useRef(0)
+  const [isRendering, setIsRendering] = useState(false)
+
+  function startRendering() {
+    renderingCountRef.current++
+    setIsRendering(true)
+  }
+  function endRendering() {
+    renderingCountRef.current = Math.max(0, renderingCountRef.current - 1)
+    if (renderingCountRef.current === 0) setIsRendering(false)
+  }
 
   // ── Store subscriptions ───────────────────────────────────────────────────
   const project            = useStore((s) => s.project)
   const instances          = useStore((s) => s.project.instances)
   const surface            = useStore((s) => s.project.surface)
   const layoutSettings     = useStore((s) => s.project.layoutSettings)
+  const caseSettings       = useStore((s) => s.project.caseSettings)
   const selectedInstanceId = useStore((s) => s.selectedInstanceId)
   const selectInstance     = useStore((s) => s.selectInstance)
 
@@ -79,11 +95,11 @@ export function KeyboardScene() {
 
     // ── Scene ─────────────────────────────────────────────────────────────
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x121c21)   // gulf-950
-    scene.fog = new THREE.FogExp2(0x121c21, 0.0025)
+    scene.background = new THREE.Color(0xf3f2ee)   // warm-100
+    scene.fog = new THREE.FogExp2(0xf3f2ee, 0.0018)
     sceneRef.current = scene
 
-    const grid = new THREE.GridHelper(600, 30, 0x1a3a5c, 0x111e2e)
+    const grid = new THREE.GridHelper(600, 30, 0x374151, 0x9ca3af)
     grid.position.y = -140
     scene.add(grid)
 
@@ -107,9 +123,9 @@ export function KeyboardScene() {
     controlsRef.current = controls
 
     // ── Gulf lighting ─────────────────────────────────────────────────────
-    scene.add(new THREE.AmbientLight(AMBIENT_COLOR, 2.0))
+    scene.add(new THREE.AmbientLight(AMBIENT_COLOR, 1.4))
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 4.0)
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.8)
     keyLight.position.set(-80, 200, 150)
     keyLight.castShadow = true
     keyLight.shadow.mapSize.set(2048, 2048)
@@ -121,24 +137,27 @@ export function KeyboardScene() {
     keyLight.shadow.camera.bottom = -300
     scene.add(keyLight)
 
-    const rimLight = new THREE.DirectionalLight(RIM_COLOR, 3.0)
+    const rimLight = new THREE.DirectionalLight(RIM_COLOR, 1.8)
     rimLight.position.set(150, 120, -200)
     scene.add(rimLight)
 
-    const fillLight = new THREE.DirectionalLight(FILL_COLOR, 1.2)
+    const fillLight = new THREE.DirectionalLight(FILL_COLOR, 0.9)
     fillLight.position.set(0, -150, 0)
     scene.add(fillLight)
 
     // ── Mesh groups ───────────────────────────────────────────────────────
     const meshGroup = new THREE.Group()
+    const caseGroup = new THREE.Group()
     const hitGroup  = new THREE.Group()
     const hlGroup   = new THREE.Group()
 
     scene.add(meshGroup)
+    scene.add(caseGroup)
     scene.add(hitGroup)
     scene.add(hlGroup)
 
     meshGroupRef.current      = meshGroup
+    caseGroupRef.current      = caseGroup
     hitGroupRef.current       = hitGroup
     highlightGroupRef.current = hlGroup
 
@@ -212,9 +231,10 @@ export function KeyboardScene() {
       sceneRef.current         = null
       cameraRef.current        = null
       controlsRef.current      = null
-      meshGroupRef.current     = null
-      hitGroupRef.current      = null
-      highlightGroupRef.current= null
+      meshGroupRef.current      = null
+      caseGroupRef.current      = null
+      hitGroupRef.current       = null
+      highlightGroupRef.current = null
     }
   }, [])
 
@@ -245,17 +265,17 @@ export function KeyboardScene() {
       geo.setAttribute('position', new THREE.BufferAttribute(triangles, 3))
       geo.computeVertexNormals()
 
-      // High-res: gulf-600 (#5a8c9b) base — clearly visible on gulf-950 bg
-      // Low-res:  muted preview tone while worker computes
+      // High-res: gulf-600 solid — clear on warm-100 bg
+      // Low-res:  slightly lighter while worker runs
       const solid = new THREE.Mesh(
         geo,
         new THREE.MeshPhongMaterial({
-          color:       isHighRes ? 0x4a8fa6 : 0x2d6678,   // gulf-600-ish / gulf-700-ish
-          emissive:    isHighRes ? 0x192f3c : 0x0e2230,   // dark teal — visible in shadow
-          specular:    isHighRes ? 0x88d4e8 : 0x4a9ab8,   // bright cyan highlight
-          shininess:   isHighRes ? 70       : 28,
+          color:       isHighRes ? 0x4a8fa6 : 0x6aaec2,
+          emissive:    0x000000,
+          specular:    isHighRes ? 0xffffff : 0xc0dde6,
+          shininess:   isHighRes ? 60       : 20,
           transparent: true,
-          opacity:     isHighRes ? 0.93     : 0.85,
+          opacity:     isHighRes ? 0.92     : 0.75,
           side:        THREE.DoubleSide,
         }),
       )
@@ -266,28 +286,28 @@ export function KeyboardScene() {
         new THREE.Mesh(
           geo.clone(),
           new THREE.MeshBasicMaterial({
-            color:       isHighRes ? 0x5ab4ca : 0x3a7a94,
+            color:       isHighRes ? 0x2d6e84 : 0x4a8fa6,
             wireframe:   true,
             transparent: true,
-            opacity:     isHighRes ? 0.14 : 0.32,
+            opacity:     isHighRes ? 0.12 : 0.25,
           }),
         ),
       )
     }
 
-    // Pass 1 — synchronous preview (gulf-700-range, clearly above bg luminosity)
+    // Pass 1 — synchronous preview (lighter tone while worker computes)
     clearGroup(meshGroup)
     const geos = engine.generatePreview(project)
     geos.forEach((geo) => {
       const solid = new THREE.Mesh(
         geo,
         new THREE.MeshPhongMaterial({
-          color:       0x2d6678,   // gulf-700-ish — visible but muted (preview state)
-          emissive:    0x0e2230,   // dark teal self-illumination
-          specular:    0x4a9ab8,   // teal specular
-          shininess:   28,
+          color:       0x6aaec2,
+          emissive:    0x000000,
+          specular:    0xc0dde6,
+          shininess:   20,
           transparent: true,
-          opacity:     0.85,
+          opacity:     0.75,
           side:        THREE.DoubleSide,
         }),
       )
@@ -297,7 +317,7 @@ export function KeyboardScene() {
         new THREE.Mesh(
           geo.clone(),
           new THREE.MeshBasicMaterial({
-            color: 0x3a7a94, wireframe: true, transparent: true, opacity: 0.32,
+            color: 0x4a8fa6, wireframe: true, transparent: true, opacity: 0.25,
           }),
         ),
       )
@@ -305,12 +325,14 @@ export function KeyboardScene() {
 
     // Pass 2 — debounced high-res worker (300ms after last change)
     const timerId = setTimeout(() => {
+      startRendering()
       engine.generatePrintMesh(project)
         .then((triangles) => {
           clearGroup(meshGroup)
           mountSdfMesh(triangles, true)
         })
         .catch(() => { /* keep low-res on worker failure */ })
+        .finally(() => endRendering())
     }, 300)
 
     return () => {
@@ -318,6 +340,103 @@ export function KeyboardScene() {
       clearGroup(meshGroup)
     }
   }, [project])
+
+  // ── Case shell mesh refresh ───────────────────────────────────────────────
+  // Shows when caseSettings.showInViewport is true.
+  // Two-pass identical to the keyfield: synchronous low-res → debounced worker.
+  useEffect(() => {
+    const caseGroup = caseGroupRef.current
+    if (!caseGroup) return
+
+    function clearGroup(g: THREE.Group) {
+      while (g.children.length > 0) {
+        const child = g.children[0]!
+        if (child instanceof THREE.Mesh) {
+          child.geometry.dispose()
+          ;(Array.isArray(child.material) ? child.material : [child.material])
+            .forEach((m: THREE.Material) => m.dispose())
+        }
+        g.remove(child)
+      }
+    }
+
+    clearGroup(caseGroup)
+
+    if (!caseSettings?.showInViewport) return   // hidden — leave group empty
+
+    const part = caseSettings.exportPart
+
+    // Pass 1 — synchronous low-res case preview
+    const geos = engine.generateCasePreview(project, part)
+    geos.forEach((geo) => {
+      const solid = new THREE.Mesh(
+        geo,
+        new THREE.MeshPhongMaterial({
+          color:       0x5a8f63,   // muted green to distinguish from keyfield
+          emissive:    0x000000,
+          specular:    0xffffff,
+          shininess:   40,
+          transparent: true,
+          opacity:     0.80,
+          side:        THREE.DoubleSide,
+        }),
+      )
+      solid.castShadow    = true
+      solid.receiveShadow = true
+      caseGroup.add(solid)
+      caseGroup.add(
+        new THREE.Mesh(
+          geo.clone(),
+          new THREE.MeshBasicMaterial({ color: 0x3d6b44, wireframe: true, transparent: true, opacity: 0.20 }),
+        ),
+      )
+    })
+
+    // Pass 2 — debounced high-res worker for the 'both' preview
+    // (Individual parts are exported separately; viewport always shows union)
+    const timerId = setTimeout(() => {
+      startRendering()
+      const workerPart: 'top' | 'bottom' = part === 'top' ? 'top' : 'bottom'
+      const workerPromises = part === 'both'
+        ? [engine.generateCaseMesh(project, 'top'), engine.generateCaseMesh(project, 'bottom')]
+        : [engine.generateCaseMesh(project, workerPart)]
+
+      Promise.all(workerPromises)
+        .then((results) => {
+          clearGroup(caseGroup)
+          results.forEach((triangles) => {
+            if (triangles.length === 0) return
+            const geo = new THREE.BufferGeometry()
+            geo.setAttribute('position', new THREE.BufferAttribute(triangles, 3))
+            geo.computeVertexNormals()
+
+            caseGroup.add(new THREE.Mesh(
+              geo,
+              new THREE.MeshPhongMaterial({
+                color:       0x5a8f63,
+                emissive:    0x000000,
+                specular:    0xffffff,
+                shininess:   60,
+                transparent: true,
+                opacity:     0.88,
+                side:        THREE.DoubleSide,
+              }),
+            ))
+            caseGroup.add(new THREE.Mesh(
+              geo.clone(),
+              new THREE.MeshBasicMaterial({ color: 0x3d6b44, wireframe: true, transparent: true, opacity: 0.12 }),
+            ))
+          })
+        })
+        .catch(() => { /* keep low-res on failure */ })
+        .finally(() => endRendering())
+    }, 400)
+
+    return () => {
+      clearTimeout(timerId)
+      clearGroup(caseGroup)
+    }
+  }, [project, caseSettings])
 
   // ── Hit & highlight mesh rebuild ──────────────────────────────────────────
   // Runs when instances or surface changes (NOT on every full project change).
@@ -393,9 +512,46 @@ export function KeyboardScene() {
   }, [selectedInstanceId])
 
   return (
-    <div
-      ref={containerRef}
-      style={{ width: '100%', height: '100%', overflow: 'hidden' }}
-    />
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <div ref={containerRef} style={{ width: '100%', height: '100%', overflow: 'hidden' }} />
+
+      {isRendering && (
+        <div
+          style={{
+            position:       'absolute',
+            bottom:         '1rem',
+            right:          '1rem',
+            display:        'flex',
+            alignItems:     'center',
+            gap:            '0.4rem',
+            padding:        '0.3rem 0.65rem 0.3rem 0.5rem',
+            background:     'oklch(0.15 0.01 250 / 0.72)',
+            backdropFilter: 'blur(6px)',
+            borderRadius:   '999px',
+            border:         '1px solid oklch(1 0 0 / 0.10)',
+            color:          'oklch(0.92 0.005 90)',
+            fontSize:       '0.72rem',
+            fontFamily:     'var(--font-body)',
+            letterSpacing:  '0.02em',
+            pointerEvents:  'none',
+            animation:      'modal-fade-in 0.15s ease',
+          }}
+        >
+          <span
+            style={{
+              display:         'inline-block',
+              width:           '0.6rem',
+              height:          '0.6rem',
+              border:          '1.5px solid oklch(0.92 0.005 90 / 0.4)',
+              borderTopColor:  'oklch(0.92 0.005 90)',
+              borderRadius:    '50%',
+              animation:       'spin 0.7s linear infinite',
+              flexShrink:      0,
+            }}
+          />
+          Rendering…
+        </div>
+      )}
+    </div>
   )
 }

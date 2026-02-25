@@ -1,7 +1,13 @@
 export type { SdfFn }           from './types'
 export type { SdfScene }        from './scene'
-export { buildSdfScene }        from './scene'
-export { sdfSphere, sdfBox, sdfRoundedBox, sdfCylinder } from './primitives'
+export type { CaseBounds }      from './case'
+export { buildSdfScene, buildCasePart, buildCaseScene } from './scene'
+export { buildBottomShell, buildTopShell, buildCaseCutout } from './case'
+export {
+  sdfSphere, sdfBox, sdfRoundedBox,
+  sdfCylinder, sdfCylinderX, sdfCylinderZ,
+  sdfHalfSpaceAbove, sdfHalfSpaceBelow,
+} from './primitives'
 export {
   opUnion, opSubtract, opIntersect,
   opSmoothUnion, opSmoothSubtract,

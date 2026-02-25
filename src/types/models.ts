@@ -119,6 +119,68 @@ export interface ExportSettings {
   readonly includeClearance: boolean
 }
 
+// ── Case settings ─────────────────────────────────────────────────────────────
+
+/** Which wall face a cutout pierces */
+export type WallSide = 'front' | 'back' | 'left' | 'right'
+
+/** Port-style cutout variants */
+export type CaseCutoutKind = 'usb-c' | 'trrs'
+
+/**
+ * A single param-driven cutout through one of the case walls.
+ * usb-c → 9 mm × 3.5 mm rectangular slot
+ * trrs  → 6 mm diameter circular hole
+ */
+export interface CaseCutoutSpec {
+  readonly kind:     CaseCutoutKind
+  /** Which exterior face to cut through */
+  readonly side:     WallSide
+  /** Lateral offset along the chosen wall in mm (positive = rightward / rearward) */
+  readonly offsetMm: number
+  /** Vertical offset from the default port centre in mm */
+  readonly riseFromFloorMm: number
+}
+
+/**
+ * All parameters that govern the printed case surrounding the keyfield.
+ * Pure data — no geometry code.  The SDF case builder consumes this.
+ */
+export interface CaseSettings {
+  /** Side-wall thickness in mm */
+  readonly wallThickness: number
+  /** Bottom-floor thickness in mm */
+  readonly floorThickness: number
+  /**
+   * Total exterior height of the bottom shell in mm,
+   * measured from the bottom face to the lid split line.
+   */
+  readonly shellHeight: number
+  /** Corner radius for the rounded case exterior in mm (0 = sharp corners) */
+  readonly cornerRadius: number
+  /**
+   * Y coordinate (relative to the plate midplane = 0) where the top shell and
+   * bottom shell are separated.  Negative = split below the plate midplane.
+   * Typical value: 0 (split at midplane) or -(plateHalfThickness).
+   */
+  readonly lidSeparationY: number
+  /** Radius of alignment-pin cylinders in mm */
+  readonly pinRadius: number
+  /** Height of alignment-pin cylinders in mm */
+  readonly pinHeight: number
+  /** When true, add M2 screw-boss standoffs + controller pocket to bottom shell */
+  readonly includeControllerCavity: boolean
+  /** Port cutouts to punch through the shell walls */
+  readonly cutouts: ReadonlyArray<CaseCutoutSpec>
+  /**
+   * Controls which part(s) are rendered in the preview and written to STL.
+   * 'both' produces a union for preview; each part is exported separately.
+   */
+  readonly exportPart: 'top' | 'bottom' | 'both'
+  /** Show the case geometry in the 3-D viewport (replaces keyfield view) */
+  readonly showInViewport: boolean
+}
+
 // ── Project ───────────────────────────────────────────────────────────────────
 
 /**
@@ -137,4 +199,9 @@ export interface Project {
   readonly instances:      ReadonlyArray<KeyInstance>
   readonly layoutSettings: LayoutSettings
   readonly exportSettings: ExportSettings
+  /**
+   * Optional — when present, case geometry (bottom shell + top plate) can be
+   * previewed and exported.  Absent = keyfield-only mode.
+   */
+  readonly caseSettings?: CaseSettings
 }

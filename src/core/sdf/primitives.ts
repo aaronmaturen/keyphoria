@@ -56,3 +56,45 @@ export function sdfCylinder(radius: number, halfHeight: number): SdfFn {
       Math.sqrt(Math.max(dx, 0) ** 2 + Math.max(dy, 0) ** 2)
   }
 }
+
+// ── Cylinder (axis-aligned along Z) ───────────────────────────────────────────
+
+/** Cylinder whose long axis runs along Z (for front/back wall cutouts). */
+export function sdfCylinderZ(radius: number, halfDepth: number): SdfFn {
+  return ({ x, y, z }) => {
+    const dr = Math.sqrt(x * x + y * y) - radius
+    const dz = Math.abs(z) - halfDepth
+    return Math.min(Math.max(dr, dz), 0) +
+      Math.sqrt(Math.max(dr, 0) ** 2 + Math.max(dz, 0) ** 2)
+  }
+}
+
+// ── Cylinder (axis-aligned along X) ───────────────────────────────────────────
+
+/** Cylinder whose long axis runs along X (for left/right wall cutouts). */
+export function sdfCylinderX(radius: number, halfWidth: number): SdfFn {
+  return ({ x, y, z }) => {
+    const dr = Math.sqrt(y * y + z * z) - radius
+    const dx = Math.abs(x) - halfWidth
+    return Math.min(Math.max(dr, dx), 0) +
+      Math.sqrt(Math.max(dr, 0) ** 2 + Math.max(dx, 0) ** 2)
+  }
+}
+
+// ── Half-spaces ───────────────────────────────────────────────────────────────
+
+/**
+ * Returns an SdfFn that is negative (inside) for all points where y ≥ threshold.
+ * Used to clip geometry above a horizontal plane.
+ */
+export function sdfHalfSpaceAbove(threshold: number): SdfFn {
+  return ({ y }) => threshold - y
+}
+
+/**
+ * Returns an SdfFn that is negative (inside) for all points where y ≤ threshold.
+ * Used to clip geometry below a horizontal plane.
+ */
+export function sdfHalfSpaceBelow(threshold: number): SdfFn {
+  return ({ y }) => y - threshold
+}
